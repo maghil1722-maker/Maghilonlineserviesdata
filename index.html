@@ -213,7 +213,8 @@
         .btn-group {
             display: flex;
             gap: 15px;
-            margin-top: 35px;
+            margin-top: 20px;
+            flex-wrap: wrap;
         }
 
         button {
@@ -224,7 +225,6 @@
             font-weight: 600;
             cursor: pointer;
             transition: all 0.3s ease;
-            flex: 1;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -234,6 +234,7 @@
         .btn-primary {
             background: linear-gradient(135deg, #00d2ff, #3a7bd5);
             color: white;
+            flex: 1;
         }
 
         .btn-primary:hover {
@@ -241,14 +242,47 @@
             box-shadow: 0 12px 25px rgba(0, 210, 255, 0.4);
         }
 
+        .btn-success {
+            background: linear-gradient(135deg, #00b09b, #96c93d);
+            color: white;
+        }
+
+        .btn-warning {
+            background: linear-gradient(135deg, #ffa726, #fb8c00);
+            color: white;
+        }
+
         .btn-danger {
             background: linear-gradient(135deg, #ff6b6b, #ee5a52);
             color: white;
         }
 
-        .btn-danger:hover {
+        .btn-danger:hover, .btn-success:hover, .btn-warning:hover {
             transform: translateY(-3px);
             box-shadow: 0 12px 25px rgba(255, 107, 107, 0.4);
+        }
+
+        /* Backup Section */
+        .backup-section {
+            background: linear-gradient(135deg, #fff3cd, #ffeaa7);
+            border: 2px dashed #fdcb6e;
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 20px;
+        }
+
+        .backup-section h3 {
+            color: #e17055;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .backup-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
         }
 
         /* Table Styles */
@@ -438,6 +472,40 @@
         .footer p {
             opacity: 0.8;
         }
+
+        /* File input styling */
+        .file-input-wrapper {
+            position: relative;
+            overflow: hidden;
+            display: inline-block;
+            width: 100%;
+        }
+
+        .file-input-wrapper input[type=file] {
+            position: absolute;
+            left: 0;
+            top: 0;
+            opacity: 0;
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+        }
+
+        .file-input-label {
+            display: block;
+            padding: 12px;
+            background: #f8f9fa;
+            border: 2px dashed #dee2e6;
+            border-radius: 8px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .file-input-label:hover {
+            background: #e9ecef;
+            border-color: #3a7bd5;
+        }
     </style>
 </head>
 <body>
@@ -500,6 +568,26 @@
                         <i class="fas fa-trash-alt"></i> Clear All
                     </button>
                 </div>
+
+                <!-- Backup Section -->
+                <div class="backup-section">
+                    <h3><i class="fas fa-database"></i> Data Backup & Restore</h3>
+                    <div class="backup-buttons">
+                        <button class="btn-success" onclick="exportData()">
+                            <i class="fas fa-download"></i> Export Data
+                        </button>
+                        <div class="file-input-wrapper">
+                            <button class="btn-warning">
+                                <i class="fas fa-upload"></i> Import Data
+                            </button>
+                            <input type="file" id="fileInput" accept=".json" onchange="importData(event)">
+                            <div class="file-input-label">Choose file</div>
+                        </div>
+                    </div>
+                    <p style="margin-top: 10px; font-size: 0.9em; color: #666;">
+                        <i class="fas fa-info-circle"></i> Data auto-saves in browser. Export for backup!
+                    </p>
+                </div>
             </div>
 
             <!-- Records Section -->
@@ -556,6 +644,13 @@
         let balance = 0;
         let entries = JSON.parse(localStorage.getItem('maghiOnlineEntries')) || [];
 
+        // Enhanced storage with backup
+        function saveData() {
+            localStorage.setItem('maghiOnlineEntries', JSON.stringify(entries));
+            localStorage.setItem('maghiLastSave', new Date().toISOString());
+            console.log('Data saved at:', new Date().toLocaleString());
+        }
+
         function displayEntries() {
             const tableBody = document.getElementById('tableBody');
             tableBody.innerHTML = '';
@@ -587,8 +682,8 @@
             animateValue('totalExpenses', parseInt(document.getElementById('totalExpenses').textContent.replace('₹', '')) || 0, totalExpenses);
             animateValue('currentBalance', parseInt(document.getElementById('currentBalance').textContent.replace('₹', '')) || 0, balance);
 
-            // Save to browser's local storage
-            localStorage.setItem('maghiOnlineEntries', JSON.stringify(entries));
+            // Save data automatically
+            saveData();
         }
 
         function animateValue(elementId, start, end) {
@@ -645,7 +740,7 @@
         function clearData() {
             if (confirm("Are you sure you want to delete ALL financial data? This action cannot be undone.")) {
                 entries = [];
-                localStorage.removeItem('maghiOnlineEntries');
+                saveData();
                 displayEntries();
                 
                 // Add confirmation animation
@@ -659,6 +754,47 @@
                 
                 showNotification('All data has been cleared!', 'warning');
             }
+        }
+
+        // NEW: Export data to JSON file
+        function exportData() {
+            const dataStr = JSON.stringify(entries, null, 2);
+            const dataBlob = new Blob([dataStr], { type: 'application/json' });
+            
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(dataBlob);
+            link.download = `maghi-accounts-backup-${new Date().toISOString().split('T')[0]}.json`;
+            link.click();
+            
+            showNotification('Data exported successfully!', 'success');
+        }
+
+        // NEW: Import data from JSON file
+        function importData(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const importedData = JSON.parse(e.target.result);
+                    if (Array.isArray(importedData)) {
+                        if (confirm(`Import ${importedData.length} transactions? This will replace current data.`)) {
+                            entries = importedData;
+                            saveData();
+                            displayEntries();
+                            showNotification('Data imported successfully!', 'success');
+                        }
+                    } else {
+                        showNotification('Invalid file format!', 'warning');
+                    }
+                } catch (error) {
+                    showNotification('Error reading file!', 'warning');
+                }
+                // Reset file input
+                event.target.value = '';
+            };
+            reader.readAsText(file);
         }
 
         function showNotification(message, type) {
@@ -701,6 +837,12 @@
             document.getElementById('date').value = today;
             displayEntries();
 
+            // Show last save time if available
+            const lastSave = localStorage.getItem('maghiLastSave');
+            if (lastSave) {
+                console.log('Last data save:', new Date(lastSave).toLocaleString());
+            }
+
             // Add loading animation
             document.querySelector('.container').style.opacity = '0';
             document.querySelector('.container').style.transform = 'translateY(30px)';
@@ -711,6 +853,11 @@
                 document.querySelector('.container').style.transform = 'translateY(0)';
             }, 100);
         };
+
+        // Auto-save when leaving page
+        window.addEventListener('beforeunload', function() {
+            saveData();
+        });
 
         // Add some interactive effects
         document.addEventListener('DOMContentLoaded', function() {
